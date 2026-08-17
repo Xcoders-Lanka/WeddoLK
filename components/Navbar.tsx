@@ -61,13 +61,13 @@ export default function Navbar() {
             <Link href="/" className="text-gray-300 hover:text-orange-500 transition">
               Home
             </Link>
-            <Link href="#services" className="text-gray-300 hover:text-orange-500 transition">
+            <Link href="/#services" className="text-gray-300 hover:text-orange-500 transition">
               Services
             </Link>
-            <Link href="#featured-ads" className="text-gray-300 hover:text-orange-500 transition">
+            <Link href="/#featured-ads" className="text-gray-300 hover:text-orange-500 transition">
               Featured Ads
             </Link>
-            <Link href="#why-choose-us" className="text-gray-300 hover:text-orange-500 transition">
+            <Link href="/why-us" className="text-gray-300 hover:text-orange-500 transition">
               Why Us
             </Link>
           </nav>
@@ -150,6 +150,13 @@ export default function Navbar() {
             className="block text-gray-300 hover:text-orange-500 py-2 text-base font-medium"
           >
             Featured Ads
+          </Link>
+          <Link
+            href="#featured-ads"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="block text-gray-300 hover:text-orange-500 py-2 text-base font-medium"
+          >
+            Why Us
           </Link>
 
           <div className="pt-2 border-t border-gray-800 flex flex-col gap-2">

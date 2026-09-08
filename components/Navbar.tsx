@@ -51,7 +51,7 @@ export default function Navbar() {
                 priority                 // Prioritizes loading the logo immediately
               />
               <span className="text-xl font-extrabold tracking-wide text-white">
-                Weddo<span className="text-orange-500">.LK</span>
+                Weddo<span className="text-orange-500">.LK Demo</span>
               </span>
             </Link>
           </div>

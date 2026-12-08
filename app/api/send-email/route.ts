@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function POST(req: Request) {
   try {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'RESEND_API_KEY is not configured' },
+        { status: 500 }
+      );
+    }
+
+    const resend = new Resend(apiKey);
     const { to, subject, html } = await req.json();
 
     if (!to || !subject || !html) {
@@ -15,7 +22,7 @@ export async function POST(req: Request) {
     }
 
     const { data, error } = await resend.emails.send({
-      from: 'Weddo.LK <noreply@weddo.lk>',
+      from: 'Weddo.LK <onboarding@resend.dev>',
       to,
       subject,
       html,
@@ -26,10 +33,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, id: data?.id });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err?.message || 'Failed to send email' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to send email';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

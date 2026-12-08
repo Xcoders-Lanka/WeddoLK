@@ -18,8 +18,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} bg-white text-gray-900 flex flex-col min-h-screen`}>
+    <html lang="en" suppressHydrationWarning>
+      <body
+        suppressHydrationWarning
+        className={`${inter.className} bg-white text-gray-900 flex flex-col min-h-screen`}
+      >
         <Navbar />
         <div className="flex-grow bg-white">
           {children}

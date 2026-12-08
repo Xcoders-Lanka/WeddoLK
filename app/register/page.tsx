@@ -1,4 +1,3 @@
-// src/app/register/page.tsx
 'use client';
 
 import { useState } from 'react';
@@ -32,46 +31,61 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      setErrorMsg("Passwords do not match!");
+      setErrorMsg('Passwords do not match!');
       return;
     }
+
     setLoading(true);
     setErrorMsg('');
 
-    // 1. Sign up user with Supabase Auth
+    const trimmedEmail = formData.email.trim();
+    const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
+
     const { data: authData, error: authError } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-    });
+  email: trimmedEmail,
+  password: formData.password,
+  options: {
+    data: {
+      full_name: fullName,
+      account_type: accountType,
+      phone_number: formData.phone.trim(),
+      city: formData.city.trim() || null,
+      district: formData.district.trim() || null,
+      business_name: accountType === 'company' ? formData.businessName.trim() : null,
+      business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
+    },
+  },
+});
 
-    if (authError) {
-      setErrorMsg(authError.message);
-      setLoading(false);
-      return;
-    }
+if (authError) {
+  setErrorMsg(authError.message);
+  setLoading(false);
+  return;
+}
 
-    if (authData.user) {
-      // 2. Insert additional details into public.profiles table
-      const { error: profileError } = await supabase.from('profiles').insert([
-        {
-          id: authData.user.id,
-          full_name: `${formData.firstName} ${formData.lastName}`,
-          account_type: accountType,
-          phone_number: formData.phone,
-          city: formData.city,
-          business_name: accountType === 'company' ? formData.businessName : null,
-          business_reg_no: accountType === 'company' ? formData.businessRegNo : null,
-        },
-      ]);
+// Only upsert from client if an active session was immediately created (Confirm Email OFF)
+if (authData.user && authData.session) {
+  const { error: profileError } = await supabase.from('profiles').upsert({
+    id: authData.user.id,
+    email: trimmedEmail,
+    full_name: fullName,
+    account_type: accountType,
+    phone_number: formData.phone.trim(),
+    city: formData.city.trim() || null,
+    district: formData.district.trim() || null,
+    business_name: accountType === 'company' ? formData.businessName.trim() : null,
+    business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
+  });
 
-      if (profileError) {
-        setErrorMsg(profileError.message);
-        setLoading(false);
-      } else {
-        router.push('/');
-        router.refresh();
-      }
-    }
+  if (profileError) {
+    setErrorMsg(profileError.message);
+    setLoading(false);
+    return;
+  }
+}
+
+    router.push('/');
+    router.refresh();
   };
 
   return (
@@ -110,22 +124,22 @@ export default function RegisterPage() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setAccountType("individual")}
+                onClick={() => setAccountType('individual')}
                 className={`py-2.5 rounded-lg text-sm font-bold border transition ${
-                  accountType === "individual"
-                    ? "bg-orange-400 text-black border-orange-500 shadow-sm"
-                    : "bg-white text-gray-700 border-gray-300"
+                  accountType === 'individual'
+                    ? 'bg-orange-400 text-black border-orange-500 shadow-sm'
+                    : 'bg-white text-gray-700 border-gray-300'
                 }`}
               >
                 Individual
               </button>
               <button
                 type="button"
-                onClick={() => setAccountType("company")}
+                onClick={() => setAccountType('company')}
                 className={`py-2.5 rounded-lg text-sm font-bold border transition ${
-                  accountType === "company"
-                    ? "bg-orange-400 text-black border-orange-500 shadow-sm"
-                    : "bg-white text-gray-700 border-gray-300"
+                  accountType === 'company'
+                    ? 'bg-orange-400 text-black border-orange-500 shadow-sm'
+                    : 'bg-white text-gray-700 border-gray-300'
                 }`}
               >
                 Company
@@ -142,6 +156,7 @@ export default function RegisterPage() {
                 type="text"
                 name="firstName"
                 required
+                value={formData.firstName}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
               />
@@ -153,6 +168,7 @@ export default function RegisterPage() {
               <input
                 type="text"
                 name="lastName"
+                value={formData.lastName}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
               />
@@ -167,6 +183,7 @@ export default function RegisterPage() {
               type="email"
               name="email"
               required
+              value={formData.email}
               onChange={handleChange}
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
             />
@@ -181,12 +198,11 @@ export default function RegisterPage() {
               name="phone"
               required
               placeholder="0712345678"
-              pattern="^(?:\\+94|0)?7[0-9]{8}$"
+              pattern="^(?:\+94|0)?7[0-9]{8}$"
               maxLength={12}
               title="Please enter a valid Sri Lankan mobile number (e.g., 0712345678)"
               onChange={(e) => {
-                // Allow only numbers and plus sign (+)
-                const value = e.target.value.replace(/[^0-9+]/g, "");
+                const value = e.target.value.replace(/[^0-9+]/g, '');
                 setFormData({ ...formData, phone: value });
               }}
               value={formData.phone}
@@ -198,7 +214,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Conditional Fields for Company */}
-          {accountType === "company" && (
+          {accountType === 'company' && (
             <>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1">
@@ -208,6 +224,7 @@ export default function RegisterPage() {
                   type="text"
                   name="businessName"
                   required
+                  value={formData.businessName}
                   onChange={handleChange}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
                 />
@@ -220,6 +237,7 @@ export default function RegisterPage() {
                   type="text"
                   name="businessRegNo"
                   required
+                  value={formData.businessRegNo}
                   onChange={handleChange}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
                 />
@@ -236,6 +254,7 @@ export default function RegisterPage() {
                 type="text"
                 name="city"
                 placeholder="e.g. Colombo"
+                value={formData.city}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
               />
@@ -248,6 +267,7 @@ export default function RegisterPage() {
                 type="text"
                 name="district"
                 placeholder="e.g. Gampaha"
+                value={formData.district}
                 onChange={handleChange}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
               />
@@ -262,6 +282,7 @@ export default function RegisterPage() {
               type="password"
               name="password"
               required
+              value={formData.password}
               onChange={handleChange}
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
             />
@@ -275,6 +296,7 @@ export default function RegisterPage() {
               type="password"
               name="confirmPassword"
               required
+              value={formData.confirmPassword}
               onChange={handleChange}
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:border-orange-500"
             />
@@ -287,11 +309,11 @@ export default function RegisterPage() {
               className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
             />
             <span>
-              I agree to the{" "}
+              I agree to the{' '}
               <Link href="/terms" className="underline font-medium">
                 Terms of Service
-              </Link>{" "}
-              and{" "}
+              </Link>{' '}
+              and{' '}
               <Link href="/privacy" className="underline font-medium">
                 Privacy policy
               </Link>
@@ -303,12 +325,12 @@ export default function RegisterPage() {
             disabled={loading}
             className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg text-sm transition duration-200 shadow-sm"
           >
-            {loading ? "Creating Account..." : "Create Account"}
+            {loading ? 'Creating Account...' : 'Create Account'}
           </button>
         </form>
 
         <div className="text-center text-xs text-gray-500 pt-2">
-          Already have an account?{" "}
+          Already have an account?{' '}
           <Link
             href="/login"
             className="font-bold text-gray-900 hover:underline"

@@ -1,17 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-
-interface Ad {
-  id: string;
-  title: string;
-  location: string;
-  price: string;
-  imageUrl: string;
-  phone: string;
-}
+import {
+  type Ad,
+  TEMPLATE_ADS,
+  formatDailyRate,
+  getAdCoverImage,
+  getCallLink,
+  getWhatsAppLink,
+  FALLBACK_AD_IMAGE,
+} from "@/lib/ads";
 
 interface UserProfile {
   firstName: string;
@@ -21,63 +21,137 @@ interface UserProfile {
   avatarUrl: string;
 }
 
-const initialUser: UserProfile = {
-  firstName: "Hasitha",
-  fullName: "Hasitha Udesh",
-  location: "Badulla, Sri Lanka",
-  email: "ratemaster@gmail.com",
-  avatarUrl:
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop",
-};
-
-const sampleAds: Ad[] = [
-  {
-    id: "1",
-    title: "Masons",
-    location: "Badulla, Uva province",
-    price: "Rs 3000.00 Day",
-    imageUrl:
-      "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=300&h=300&fit=crop",
-    phone: "+94771234567",
-  },
-  {
-    id: "2",
-    title: "Masons",
-    location: "Badulla, Uva province",
-    price: "Rs 3000.00 Day",
-    imageUrl:
-      "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=300&h=300&fit=crop",
-    phone: "+94771234567",
-  },
-];
+const defaultAvatar =
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop";
 
 export default function UserProfilePage() {
-  // 1. Use state to manage user profile data and edit mode
-  const [user, setUser] = useState<UserProfile>(initialUser);
-  const [isEditing, setIsEditing] = useState(false);
   const router = useRouter();
 
-  // store form data separately to avoid mutating the original user state while editing
-  const [formData, setFormData] = useState<UserProfile>(initialUser);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [user, setUser] = useState<UserProfile>({
+    firstName: "",
+    fullName: "",
+    location: "",
+    email: "",
+    avatarUrl: defaultAvatar,
+  });
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState<UserProfile>(user);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const fetchCustomerProfile = async () => {
+      setLoading(true);
+
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
+
+      if (!authUser) {
+        router.push("/login");
+        return;
+      }
+
+      setUserId(authUser.id);
+
+      // Registration පිටුවෙන් save කරපු customer දත්ත fetch කිරීම
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", authUser.id)
+        .single();
+
+      const fullName =
+        profileData?.full_name ||
+        [profileData?.first_name, profileData?.last_name]
+          .filter(Boolean)
+          .join(" ") ||
+        authUser.user_metadata?.full_name ||
+        [
+          authUser.user_metadata?.first_name,
+          authUser.user_metadata?.last_name,
+        ]
+          .filter(Boolean)
+          .join(" ") ||
+        "User";
+
+      const location =
+        profileData?.location ||
+        [profileData?.city, profileData?.district]
+          .filter(Boolean)
+          .join(", ") ||
+        "";
+
+      const loadedUser: UserProfile = {
+        firstName: fullName.split(" ")[0] || "User",
+        fullName,
+        location,
+        email: profileData?.email || authUser.email || "",
+        avatarUrl: profileData?.avatar_url || defaultAvatar,
+      };
+
+      setUser(loadedUser);
+      setFormData(loadedUser);
+
+      // Login වුණු customer ගේ Active Ads fetch කිරීම
+      const { data: adsData } = await supabase
+        .from("ads")
+        .select("*")
+        .eq("user_id", authUser.id)
+        .order("created_at", { ascending: false });
+
+      if (adsData) {
+        setAds(adsData as Ad[]);
+      }
+
+      setLoading(false);
+    };
+
+    fetchCustomerProfile();
+  }, [router]);
 
   const handleEditClick = () => {
-    setFormData(user); // load current user data into formData when entering edit mode
+    setFormData(user);
     setIsEditing(true);
   };
 
   const handleCancel = () => {
-    setIsEditing(false); // leave edit mode without saving changes
-  };
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault(); //Prevent refresh the Page 
-    
-    const firstWord = formData.fullName.trim().split(" ")[0] || formData.firstName;
-    setUser({ ...formData, firstName: firstWord });
     setIsEditing(false);
   };
 
-  // Profile photo - preview 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId) return;
+
+    setSaving(true);
+
+    const nameParts = formData.fullName.trim().split(" ");
+    const firstWord = nameParts[0] || formData.firstName;
+    const lastWords = nameParts.slice(1).join(" ");
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        first_name: firstWord,
+        last_name: lastWords,
+        location: formData.location,
+        email: formData.email,
+      })
+      .eq("id", userId);
+
+    if (error) {
+      alert("Error updating profile: " + error.message);
+    } else {
+      setUser({ ...formData, firstName: firstWord });
+      setIsEditing(false);
+    }
+
+    setSaving(false);
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -91,6 +165,17 @@ export default function UserProfilePage() {
     router.push("/login");
     router.refresh();
   };
+
+  if (loading) {
+    return (
+      <main className="max-w-5xl mx-auto px-4 py-16 text-center text-gray-500">
+        Loading profile...
+      </main>
+    );
+  }
+
+  // Show TEMPLATE_ADS when user has no active ads
+  const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS.slice(0, 4);
 
   return (
     <main className="max-w-5xl mx-auto px-4 py-8">
@@ -110,7 +195,6 @@ export default function UserProfilePage() {
             Edit Profile
           </h2>
 
-          {/* Avatar Upload & Preview */}
           <div className="flex flex-col items-center mb-4">
             <img
               src={formData.avatarUrl}
@@ -185,14 +269,15 @@ export default function UserProfilePage() {
             </button>
             <button
               type="submit"
-              className="flex-1 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium py-2 rounded-lg transition cursor-pointer"
+              disabled={saving}
+              className="flex-1 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium py-2 rounded-lg transition cursor-pointer disabled:opacity-50"
             >
-              Save Changes
+              {saving ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>
       ) : (
-        /* --- VIEW MODE: Normal Profile  --- */
+        /* --- VIEW MODE --- */
         <div className="flex flex-col items-center text-center mb-10">
           <img
             src={user.avatarUrl}
@@ -200,7 +285,9 @@ export default function UserProfilePage() {
             className="w-28 h-28 rounded-full object-cover border border-gray-300 mb-3"
           />
           <h2 className="text-lg font-bold text-black">{user.fullName}</h2>
-          <p className="text-sm text-gray-600">{user.location}</p>
+          {user.location && (
+            <p className="text-sm text-gray-600">{user.location}</p>
+          )}
           <p className="text-sm text-gray-600 mb-4">{user.email}</p>
 
           <div className="flex items-center gap-3">
@@ -225,37 +312,43 @@ export default function UserProfilePage() {
         <h3 className="text-lg font-bold text-gray-900 mb-4">Active Ads</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {sampleAds.map((ad) => (
+          {displayAds.map((ad) => (
             <div
               key={ad.id}
               className="bg-white rounded-xl p-3 shadow-sm flex items-center gap-4"
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={ad.imageUrl}
+                src={getAdCoverImage(ad)}
                 alt={ad.title}
+                onError={(e) => {
+                  e.currentTarget.src = FALLBACK_AD_IMAGE;
+                }}
                 className="w-24 h-24 rounded-lg object-cover shrink-0"
               />
 
               <div className="flex-1 min-w-0">
-                <h4 className="font-bold text-gray-900 text-base">
+                <h4 className="font-bold text-gray-900 text-base truncate">
                   {ad.title}
                 </h4>
-                <p className="text-xs text-gray-500">{ad.location}</p>
+                <p className="text-xs text-gray-500 truncate">
+                  {[ad.city, ad.district].filter(Boolean).join(", ")}
+                </p>
                 <p className="text-sm font-semibold text-gray-800 mt-1 mb-3">
-                  {ad.price}
+                  {formatDailyRate(ad.daily_rate)}
                 </p>
 
                 <div className="flex items-center gap-2">
                   <a
-                    href={`tel:${ad.phone}`}
+                    href={getCallLink(ad)}
                     className="flex-1 text-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-1.5 rounded-full transition"
                   >
                     Call Now
                   </a>
                   <a
-                    href={`https://wa.me/${ad.phone.replace("+", "")}`}
+                    href={getWhatsAppLink(ad)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex-1 text-center bg-green-500 hover:bg-green-600 text-white text-xs font-medium py-1.5 rounded-full transition"
                   >
                     WhatsApp

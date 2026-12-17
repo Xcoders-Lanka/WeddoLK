@@ -8,7 +8,7 @@ export default function Footer() {
   return (
     <footer className="bg-black text-gray-400 border-t border-gray-800 transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           
           {/* Brand Info */}
           <div className="space-y-4">
@@ -39,12 +39,12 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="#services" className="hover:text-orange-500 transition">
+                <Link href="/#services" className="hover:text-orange-500 transition">
                   Our Services
                 </Link>
               </li>
               <li>
-                <Link href="#featured-ads" className="hover:text-orange-500 transition">
+                <Link href="/featured-ads" className="hover:text-orange-500 transition">
                   Featured Ads
                 </Link>
               </li>
@@ -94,7 +94,7 @@ export default function Footer() {
             <p className="text-sm text-gray-400 mb-4">
               Have questions or need support? Reach out to our community team.
             </p>
-            <div className="flex space-x-4 text-gray-400">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-gray-400">
               <a href="#" className="hover:text-orange-500 transition" aria-label="Facebook">
                 Facebook
               </a>

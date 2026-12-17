@@ -24,7 +24,7 @@ export default function FeaturedAds() {
     async function loadAds() {
       try {
         const data = await fetchPublicAds(4);
-        // Post කරපු ads නැත්නම් විතරක් TEMPLATE_ADS පෙන්වයි
+        // show TEMPLATE_ADS 
         if (isMounted) {
           setAds(data.length > 0 ? data : TEMPLATE_ADS.slice(0, 4));
         }

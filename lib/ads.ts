@@ -23,6 +23,32 @@ export interface Ad {
   created_at: string;
 }
 
+// Single source of truth for trades/specialties.
+// Used by the post-ad form (saved to ads.sub_category) AND the featured-ads filter,
+// so the filter values always match what is stored in the database.
+export const SUB_CATEGORIES: Record<AdCategory, string[]> = {
+  Labor: [
+    'Masonry (බාස් / පෙදරේරු)',
+    'Plumbing (ජලනල කාර්මික)',
+    'Electrical (විදුලි කාර්මික)',
+    'Carpentry (වඩු කාර්මික)',
+    'Painting & Finishing (පින්තාරු)',
+    'Tile & Flooring',
+    'Welding & Steel Work',
+    'General Helper / Laborer',
+  ],
+  Services: [
+    'House Construction & Contracting',
+    'Architectural & Building Plans',
+    'Roofing & Ceiling Solutions',
+    'CCTV & Security Systems',
+    'Solar Panel Installation',
+    'Landscaping & Gardening',
+    'Heavy Machinery / Equipment Rental',
+    'Web & Graphic Design',
+  ],
+};
+
 // Ads are inserted as 'pending' and become public once an admin
 // verifies the payment slip and sets status = 'active'.
 export const PUBLIC_AD_STATUSES = ['active'];
@@ -85,7 +111,7 @@ export const TEMPLATE_ADS = [
     id: "template-1",
     title: "Experienced Mason",
     category: "Labor" as AdCategory,
-    sub_category: "Mason",
+    sub_category: "Masonry (බාස් / පෙදරේරු)",
     experience_years: 8,
     daily_rate: 3000,
     city: "Badulla",
@@ -96,15 +122,15 @@ export const TEMPLATE_ADS = [
     whatsapp: "+94771234567",
     image_url:
       "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=600&h=400&fit=crop",
-    images: [
+    image_urls: [
       "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=600&h=400&fit=crop",
     ],
   },
   {
     id: "template-2",
     title: "Certified Electrician",
-    category: "Services" as AdCategory,
-    sub_category: "Electrician",
+    category: "Labor" as AdCategory,
+    sub_category: "Electrical (විදුලි කාර්මික)",
     experience_years: 6,
     daily_rate: 3500,
     city: "Nugegoda",
@@ -115,15 +141,15 @@ export const TEMPLATE_ADS = [
     whatsapp: "+94771234567",
     image_url:
       "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=600&h=400&fit=crop",
-    images: [
+    image_urls: [
       "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=600&h=400&fit=crop",
     ],
   },
   {
     id: "template-3",
     title: "Plumbing & Pipe Fitting",
-    category: "Services" as AdCategory,
-    sub_category: "Plumber",
+    category: "Labor" as AdCategory,
+    sub_category: "Plumbing (ජලනල කාර්මික)",
     experience_years: 5,
     daily_rate: 2800,
     city: "Peradeniya",
@@ -134,7 +160,7 @@ export const TEMPLATE_ADS = [
     whatsapp: "+94771234567",
     image_url:
       "https://images.unsplash.com/photo-1581578731548-c6464f3c3086?w=600&h=400&fit=crop",
-    images: [
+    image_urls: [
       "https://images.unsplash.com/photo-1581578731548-c6464f3c3086?w=600&h=400&fit=crop",
     ],
   },
@@ -142,7 +168,7 @@ export const TEMPLATE_ADS = [
     id: "template-4",
     title: "Roofing & Wood Carpenter",
     category: "Labor" as AdCategory,
-    sub_category: "Carpenter",
+    sub_category: "Carpentry (වඩු කාර්මික)",
     experience_years: 10,
     daily_rate: 3200,
     city: "Karapitiya",
@@ -153,7 +179,7 @@ export const TEMPLATE_ADS = [
     whatsapp: "+94771234567",
     image_url:
       "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&h=400&fit=crop",
-    images: [
+    image_urls: [
       "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&h=400&fit=crop",
     ],
   },

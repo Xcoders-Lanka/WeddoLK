@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Plus, X } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { SUB_CATEGORIES } from '@/lib/ads';
 
 const SRI_LANKA_DISTRICTS = [
   'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
@@ -13,29 +14,6 @@ const SRI_LANKA_DISTRICTS = [
   'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya',
   'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya',
 ];
-
-const SUB_CATEGORIES = {
-  Labor: [
-    'Masonry (බාස් / පෙදරේරු)',
-    'Plumbing (ජලනල කාර්මික)',
-    'Electrical (විදුලි කාර්මික)',
-    'Carpentry (වඩු කාර්මික)',
-    'Painting & Finishing (පින්තාරු)',
-    'Tile & Flooring',
-    'Welding & Steel Work',
-    'General Helper / Laborer',
-  ],
-  Services: [
-    'House Construction & Contracting',
-    'Architectural & Building Plans',
-    'Roofing & Ceiling Solutions',
-    'CCTV & Security Systems',
-    'Solar Panel Installation',
-    'Landscaping & Gardening',
-    'Heavy Machinery / Equipment Rental',
-    'Web & Graphic Design',
-  ],
-};
 
 const AD_PRICE_LKR = 499.0;
 const BOC_ACCOUNT = 'BOC 7656798776655556677';

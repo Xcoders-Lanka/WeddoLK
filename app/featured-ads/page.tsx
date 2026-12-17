@@ -13,6 +13,7 @@ import {
   getWhatsAppLink,
   FALLBACK_AD_IMAGE,
   TEMPLATE_ADS,
+  SUB_CATEGORIES,
 } from "@/lib/ads";
 
 type CategoryFilter = "All" | AdCategory;
@@ -28,6 +29,7 @@ export default function FeaturedAdsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>("All");
+  const [selectedSubCategory, setSelectedSubCategory] = useState("All");
   const [selectedDistrict, setSelectedDistrict] = useState("All");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
 
@@ -74,11 +76,13 @@ const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS;
   const hasActiveFilters =
     searchTerm.trim() !== "" ||
     selectedCategory !== "All" ||
+    selectedSubCategory !== "All" ||
     selectedDistrict !== "All";
 
   const resetFilters = () => {
     setSearchTerm("");
     setSelectedCategory("All");
+    setSelectedSubCategory("All");
     setSelectedDistrict("All");
     setSortBy("newest");
   };
@@ -89,6 +93,9 @@ const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS;
     const filtered = displayAds.filter((ad) => {
       const matchesCategory =
         selectedCategory === "All" || ad.category === selectedCategory;
+      const matchesSubCategory =
+        selectedSubCategory === "All" ||
+        ad.sub_category === selectedSubCategory;
       const matchesDistrict =
         selectedDistrict === "All" || ad.district === selectedDistrict;
       const matchesSearch =
@@ -97,7 +104,7 @@ const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS;
           .filter(Boolean)
           .some((field) => field.toLowerCase().includes(term));
 
-      return matchesCategory && matchesDistrict && matchesSearch;
+      return matchesCategory && matchesSubCategory && matchesDistrict && matchesSearch;
     });
 
     if (sortBy === "price-low") {
@@ -113,7 +120,7 @@ const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS;
     }
 
     return filtered;
-  }, [displayAds, searchTerm, selectedCategory, selectedDistrict, sortBy]);
+  }, [displayAds, searchTerm, selectedCategory, selectedSubCategory, selectedDistrict, sortBy]);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -161,15 +168,33 @@ const displayAds = ads.length > 0 ? ads : TEMPLATE_ADS;
 
           <select
             value={selectedCategory}
-            onChange={(e) =>
-              setSelectedCategory(e.target.value as CategoryFilter)
-            }
+            onChange={(e) => {
+              setSelectedCategory(e.target.value as CategoryFilter);
+              // Sub-category lists differ per category, so reset it
+              setSelectedSubCategory("All");
+            }}
             className="border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
           >
             <option value="All">All Categories</option>
             <option value="Labor">Labor</option>
             <option value="Services">Services</option>
           </select>
+
+          {selectedCategory !== "All" && (
+            <select
+              value={selectedSubCategory}
+              onChange={(e) => setSelectedSubCategory(e.target.value)}
+              className="border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 max-w-full"
+            >
+              <option value="All">All {selectedCategory} Sub-Categories</option>
+              {SUB_CATEGORIES[selectedCategory].map((sub) => (
+                <option key={sub} value={sub}>
+                  {sub}
+                </option>
+              ))}
+            </select>
+          )}
+
 
           <select
             value={selectedDistrict}

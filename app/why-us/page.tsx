@@ -1,6 +1,7 @@
 // src/app/why-us/page.tsx
 'use client';
 
+import Link from 'next/link';
 import { ShieldCheck, Clock, Users, Award, Headphones, CheckCircle2 } from 'lucide-react';
 
 export default function WhyUsPage() {
@@ -58,7 +59,7 @@ export default function WhyUsPage() {
             return (
               <div
                 key={index}
-                className="bg-gray-50 border border-gray-100 p-8 rounded-xl shadow-sm hover:shadow-md hover:border-orange-200 transition duration-300 flex flex-col items-start"
+                className="bg-gray-50 border border-gray-100 p-6 sm:p-8 rounded-xl shadow-sm hover:shadow-md hover:border-orange-200 transition duration-300 flex flex-col items-start"
               >
                 <div className="p-3 bg-orange-100 text-orange-600 rounded-lg mb-4">
                   <IconComponent className="w-7 h-7" />
@@ -84,25 +85,23 @@ export default function WhyUsPage() {
               Join thousands of satisfied clients and professionals across Sri Lanka today.
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <a
+              <Link
                 href="/post-ad"
                 className="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-8 py-3 rounded-md transition shadow"
               >
                 Post Your Ad Now
-              </a>
-              <a
-                href="../page.tsx"
+              </Link>
+              <Link
+                href="/featured-ads"
                 className="bg-transparent hover:bg-white/10 text-white border border-white/30 font-semibold px-8 py-3 rounded-md transition"
               >
                 Browse Services
-              </a>
+              </Link>
             </div>
           </div>
         </div>
-        
 
-      </div>
-      {/* Xcoders Information Card Section (Added without changing existing footer layout UI elements) */}
+        {/* Xcoders Information Card Section */}
         <div className="mt-10 p-6 bg-gray-50 border border-gray-200 rounded-xl shadow-sm">
           <div className="max-w-3xl mx-auto text-center space-y-2">
             <h4 className="text-base font-bold text-gray-900">
@@ -116,8 +115,7 @@ export default function WhyUsPage() {
             </p>
           </div>
         </div>
-      
-      
+      </div>
     </div>
   );
 }

@@ -45,6 +45,67 @@ interface PhotoItem {
   id: string;
   file: File;
   preview: string;
+  originalSize: number;
+}
+
+async function compressImageForStorage(
+  file: File,
+  options: { maxWidth?: number; maxHeight?: number; quality?: number } = {}
+): Promise<File> {
+  if (!file.type.startsWith('image/')) {
+    return file;
+  }
+
+  const { maxWidth = 1200, maxHeight = 1200, quality = 0.75 } = options;
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    let { width, height } = bitmap;
+    if (width > maxWidth || height > maxHeight) {
+      const ratio = Math.min(maxWidth / width, maxHeight / height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    const toBlob = (q: number) =>
+      new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/webp', q)
+      );
+
+    let blob = await toBlob(quality);
+    const targetMaxBytes = 450 * 1024;
+    if (blob && blob.size > targetMaxBytes) {
+      const lighter = await toBlob(0.55);
+      if (lighter && lighter.size < blob.size) {
+        blob = lighter;
+      }
+    }
+
+    if (!blob || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^/.]+$/, '');
+    return new File([blob], `${baseName}.webp`, {
+      type: 'image/webp',
+      lastModified: Date.now(),
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
+function formatKB(bytes: number) {
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export default function PostAdPage() {
@@ -70,6 +131,7 @@ export default function PostAdPage() {
   const [city, setCity] = useState('');
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const photosRef = useRef<PhotoItem[]>([]);
+  const [compressingMedia, setCompressingMedia] = useState(false);
 
   // Step 3: Contact Details
   const [address, setAddress] = useState('');
@@ -79,6 +141,7 @@ export default function PostAdPage() {
 
   // Step 4: Payment Slip
   const [slipFile, setSlipFile] = useState<File | null>(null);
+  const [slipOriginalSize, setSlipOriginalSize] = useState<number>(0);
   const [slipName, setSlipName] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -136,7 +199,7 @@ export default function PostAdPage() {
 
   const sanitizePhone = (val: string) => val.replace(/[^0-9+]/g, '').slice(0, 12);
 
-  const handleAddPhotos = (fileList: FileList | null) => {
+  const handleAddPhotos = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
 
     const remainingSlots = MAX_PHOTOS - photos.length;
@@ -155,39 +218,66 @@ export default function PostAdPage() {
     }
 
     if (selectedFiles.length > remainingSlots) {
-      setErrorMsg(`Only ${remainingSlots} more photo${remainingSlots === 1 ? '' : 's'} can be added (max ${MAX_PHOTOS}).`);
+      setErrorMsg(
+        `Only ${remainingSlots} more photo${remainingSlots === 1 ? '' : 's'} can be added (max ${MAX_PHOTOS}).`
+      );
     } else {
       setErrorMsg('');
     }
 
-    const newItems: PhotoItem[] = selectedFiles.slice(0, remainingSlots).map((file) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      file,
-      preview: URL.createObjectURL(file),
-    }));
+    setCompressingMedia(true);
+    try {
+      const sliced = selectedFiles.slice(0, remainingSlots);
+      const compressedItems: PhotoItem[] = await Promise.all(
+        sliced.map(async (file) => {
+          const compressed = await compressImageForStorage(file);
+          return {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            file: compressed,
+            preview: URL.createObjectURL(compressed),
+            originalSize: file.size,
+          };
+        })
+      );
 
-    setPhotos((prev) => [...prev, ...newItems]);
+      setPhotos((prev) => [...prev, ...compressedItems]);
+    } catch {
+      setErrorMsg('Could not process one of the selected images.');
+    } finally {
+      setCompressingMedia(false);
+    }
   };
 
-  const handleReplacePhoto = (id: string, file: File | null) => {
+  const handleReplacePhoto = async (id: string, file: File | null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setErrorMsg('Please select a valid image file.');
       return;
     }
     setErrorMsg('');
+    setCompressingMedia(true);
 
-    setPhotos((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        URL.revokeObjectURL(item.preview);
-        return {
-          ...item,
-          file,
-          preview: URL.createObjectURL(file),
-        };
-      })
-    );
+    try {
+      const compressed = await compressImageForStorage(file);
+      const nextPreview = URL.createObjectURL(compressed);
+
+      setPhotos((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          URL.revokeObjectURL(item.preview);
+          return {
+            ...item,
+            file: compressed,
+            preview: nextPreview,
+            originalSize: file.size,
+          };
+        })
+      );
+    } catch {
+      setErrorMsg('Could not process the replacement image.');
+    } finally {
+      setCompressingMedia(false);
+    }
   };
 
   const handleRemovePhoto = (id: string) => {
@@ -198,6 +288,30 @@ export default function PostAdPage() {
       }
       return prev.filter((item) => item.id !== id);
     });
+  };
+
+  const handleSlipSelect = async (file: File | null) => {
+    if (!file) return;
+    setErrorMsg('');
+    setCompressingMedia(true);
+    try {
+      const processed = file.type.startsWith('image/')
+        ? await compressImageForStorage(file, {
+            maxWidth: 1400,
+            maxHeight: 1400,
+            quality: 0.78,
+          })
+        : file;
+      setSlipFile(processed);
+      setSlipOriginalSize(file.size);
+      setSlipName(processed.name);
+    } catch {
+      setSlipFile(file);
+      setSlipOriginalSize(file.size);
+      setSlipName(file.name);
+    } finally {
+      setCompressingMedia(false);
+    }
   };
 
   const handleNextStep = () => {
@@ -233,12 +347,17 @@ export default function PostAdPage() {
   };
 
   const uploadFileToStorage = async (file: File, folder: string) => {
-    const ext = file.name.split('.').pop() || 'jpg';
+    const ext =
+      file.name.split('.').pop() || (file.type.startsWith('image/') ? 'webp' : 'bin');
     const filePath = `${userId}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from('ad-media')
-      .upload(filePath, file, { cacheControl: '3600', upsert: false });
+      .upload(filePath, file, {
+        contentType: file.type || undefined,
+        cacheControl: '3600',
+        upsert: false,
+      });
 
     if (uploadError) throw uploadError;
 
@@ -269,11 +388,19 @@ export default function PostAdPage() {
     try {
       const uploadedImageUrls: string[] = [];
       for (const photo of photos) {
-        const url = await uploadFileToStorage(photo.file, 'ads');
+        const compressedPhoto = await compressImageForStorage(photo.file);
+        const url = await uploadFileToStorage(compressedPhoto, 'ads');
         uploadedImageUrls.push(url);
       }
 
-      const paymentSlipUrl = await uploadFileToStorage(slipFile, 'slips');
+      const compressedSlip = slipFile.type.startsWith('image/')
+        ? await compressImageForStorage(slipFile, {
+            maxWidth: 1400,
+            maxHeight: 1400,
+            quality: 0.78,
+          })
+        : slipFile;
+      const paymentSlipUrl = await uploadFileToStorage(compressedSlip, 'slips');
 
       const { error: insertError } = await supabase.from('ads').insert([
         {
@@ -330,6 +457,11 @@ export default function PostAdPage() {
     { num: 3, label: 'Contact' },
     { num: 4, label: 'Payment' },
   ];
+
+  const totalPhotoSavings = photos.reduce(
+    (acc, p) => acc + Math.max(0, p.originalSize - p.file.size),
+    0
+  );
 
   return (
     <div className="min-h-screen bg-white text-gray-900 py-10 px-4 sm:px-6 lg:px-8">
@@ -553,14 +685,16 @@ export default function PostAdPage() {
                 </div>
               </div>
 
-              {/* Upload Photos - Max 3 */}
+              {/* Upload Photos - Max 3 (Auto-compressed) */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700">
-                    Upload Work Photos (Max {MAX_PHOTOS})
+                    Upload Work Photos (Max {MAX_PHOTOS} · Auto-Compressed)
                   </label>
                   <span className="text-xs text-gray-500">
-                    {photos.length}/{MAX_PHOTOS} added
+                    {compressingMedia
+                      ? 'Compressing...'
+                      : `${photos.length}/${MAX_PHOTOS} added`}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
@@ -580,8 +714,8 @@ export default function PostAdPage() {
                           unoptimized
                           className="object-cover"
                         />
-                        <span className="absolute inset-x-0 bottom-0 bg-black/55 text-white text-[10px] font-medium text-center py-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          Replace
+                        <span className="absolute inset-x-0 bottom-0 bg-black/60 text-white text-[10px] font-medium text-center py-0.5">
+                          {formatKB(photo.file.size)}
                         </span>
                         <input
                           type="file"
@@ -626,6 +760,11 @@ export default function PostAdPage() {
                     </label>
                   )}
                 </div>
+                {totalPhotoSavings > 0 && (
+                  <p className="text-[11px] text-emerald-700 mt-1.5">
+                    Saved ~{formatKB(totalPhotoSavings)} in storage via auto-compression.
+                  </p>
+                )}
               </div>
 
               <div className="pt-3 flex items-center justify-between">
@@ -638,8 +777,9 @@ export default function PostAdPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={compressingMedia}
                   onClick={handleNextStep}
-                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition shadow-sm"
+                  className="bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition shadow-sm"
                 >
                   Next: Contact Details &rarr;
                 </button>
@@ -759,7 +899,7 @@ export default function PostAdPage() {
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Upload Payment Slip (Image or PDF) *
+                  Upload Payment Slip (Image compressed, or PDF) *
                 </label>
                 <div className="flex items-center gap-2">
                   <label className="flex-1 min-w-0 px-4 py-3.5 rounded-lg border-2 border-dashed border-gray-300 hover:border-orange-400 bg-gray-50 flex items-center justify-between cursor-pointer text-sm transition">
@@ -775,10 +915,7 @@ export default function PostAdPage() {
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0] || null;
-                        if (f) {
-                          setSlipFile(f);
-                          setSlipName(f.name);
-                        }
+                        handleSlipSelect(f);
                         e.target.value = '';
                       }}
                     />
@@ -788,6 +925,7 @@ export default function PostAdPage() {
                       type="button"
                       onClick={() => {
                         setSlipFile(null);
+                        setSlipOriginalSize(0);
                         setSlipName('');
                       }}
                       aria-label="Remove payment slip"
@@ -798,6 +936,11 @@ export default function PostAdPage() {
                     </button>
                   )}
                 </div>
+                {slipFile && slipOriginalSize > slipFile.size && (
+                  <p className="text-[11px] text-emerald-700 mt-1">
+                    Compressed slip: {formatKB(slipOriginalSize)} &rarr; {formatKB(slipFile.size)}
+                  </p>
+                )}
               </div>
 
               <div className="pt-3 flex items-center justify-between gap-4">
@@ -810,7 +953,7 @@ export default function PostAdPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || compressingMedia}
                   className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold py-3 rounded-lg text-sm transition shadow-sm"
                 >
                   {submitting ? 'Submitting Ad...' : 'Create an Ad'}

@@ -69,7 +69,7 @@ export default function FeaturedAds() {
                 key={ad.id}
                 className="bg-white rounded-md border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200 flex flex-col justify-between"
               >
-                <div>
+                <Link href={`/ads/${ad.id}`} className="group block flex-1">
                   {/* Card Image Container */}
                   <div className="w-full h-48 bg-gray-100 overflow-hidden relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -79,13 +79,13 @@ export default function FeaturedAds() {
                       onError={(e) => {
                         e.currentTarget.src = FALLBACK_AD_IMAGE;
                       }}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                     />
                   </div>
 
                   {/* Card Content */}
                   <div className="p-4">
-                    <h3 className="font-bold text-gray-900 text-lg line-clamp-1">
+                    <h3 className="font-bold text-gray-900 group-hover:text-orange-600 transition-colors text-lg line-clamp-1">
                       {ad.title}
                     </h3>
                     <p className="text-sm font-semibold text-gray-600 mt-0.5">
@@ -95,7 +95,7 @@ export default function FeaturedAds() {
                       {ad.description}
                     </p>
                   </div>
-                </div>
+                </Link>
 
                 {/* Direct Action Buttons (WhatsApp & Call) */}
                 <div className="p-4 pt-0 flex gap-2">

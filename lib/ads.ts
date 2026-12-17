@@ -48,8 +48,10 @@ export async function fetchPublicAds(limit?: number): Promise<Ad[]> {
   return (data ?? []) as Ad[];
 }
 
-export function getAdCoverImage(ad: Pick<Ad, 'image_urls'>): string {
-  return ad.image_urls?.[0] || FALLBACK_AD_IMAGE;
+export function getAdCoverImage(
+  ad: Pick<Ad, 'image_urls'> & { image_url?: string | null }
+): string {
+  return ad.image_urls?.[0] || ad.image_url || FALLBACK_AD_IMAGE;
 }
 
 export function formatDailyRate(rate: number | null): string {
@@ -155,6 +157,44 @@ export const TEMPLATE_ADS = [
       "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&h=400&fit=crop",
     images: [
       "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=600&h=400&fit=crop",
+    ],
+  },
+  {
+    id: "template-5",
+    title: "Interior & Exterior House Painter",
+    category: "Labor" as AdCategory,
+    sub_category: "Painting & Finishing",
+    experience_years: 7,
+    daily_rate: 2900,
+    city: "Maharagama",
+    district: "Colombo",
+    description:
+      "Wall putty, waterproofing, weather-shield exterior coats, and interior color finishing.",
+    phone: "+94771234567",
+    whatsapp: "+94771234567",
+    image_url:
+      "https://images.unsplash.com/photo-1562259949-e8e7689d7828?w=600&h=400&fit=crop",
+    images: [
+      "https://images.unsplash.com/photo-1562259949-e8e7689d7828?w=600&h=400&fit=crop",
+    ],
+  },
+  {
+    id: "template-6",
+    title: "House Construction & Contracting",
+    category: "Services" as AdCategory,
+    sub_category: "House Construction & Contracting",
+    experience_years: 12,
+    daily_rate: 5000,
+    city: "Kurunegala",
+    district: "Kurunegala",
+    description:
+      "Full residential building contracting, renovations, BOQ estimation, and site supervision.",
+    phone: "+94771234567",
+    whatsapp: "+94771234567",
+    image_url:
+      "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=600&h=400&fit=crop",
+    images: [
+      "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=600&h=400&fit=crop",
     ],
   },
 ] as unknown as Ad[];

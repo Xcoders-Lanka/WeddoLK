@@ -146,7 +146,7 @@ export default function Navbar() {
             <Link href="/#services" className="text-gray-300 hover:text-orange-500 transition">
               Services
             </Link>
-            <Link href="/#featured-ads" className="text-gray-300 hover:text-orange-500 transition">
+            <Link href="/featured-ads" className="text-gray-300 hover:text-orange-500 transition">
               Featured Ads
             </Link>
             <Link href="/why-us" className="text-gray-300 hover:text-orange-500 transition">

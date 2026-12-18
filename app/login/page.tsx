@@ -5,15 +5,27 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import { CheckCircle2, MailCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { useGlobalLoader } from '@/components/GlobalLoader';
 
 function LoginForm() {
-  const [email, setEmail] = useState('');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { showLoader, hideLoader } = useGlobalLoader();
+
+  const verifyEmail = searchParams.get('verifyEmail') === '1';
+  const confirmed = searchParams.get('confirmed') === 'true';
+  const registered = searchParams.get('registered') === '1';
+  const emailParam = searchParams.get('email') || '';
+
+  const [email, setEmail] = useState(emailParam);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const [needsConfirmationHint, setNeedsConfirmationHint] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMsg, setResendMsg] = useState('');
 
   const rawRedirect = searchParams.get('redirect');
   const redirectTo =
@@ -25,18 +37,69 @@ function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setErrorMsg('');
+    setNeedsConfirmationHint(false);
+    setResendMsg('');
+    showLoader('Signing you in...', 'Verifying your Weddo.LK account credentials.');
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    if (error) {
-      setErrorMsg(error.message);
+      if (error) {
+        const lowerMsg = error.message.toLowerCase();
+        if (lowerMsg.includes('email not confirmed')) {
+          setNeedsConfirmationHint(true);
+          setErrorMsg(
+            'Your email is not confirmed yet. Please click the confirmation link sent to your inbox before logging in.'
+          );
+        } else {
+          setErrorMsg(error.message);
+        }
+      } else {
+        router.push(redirectTo);
+        router.refresh();
+      }
+    } catch {
+      setErrorMsg('Unable to sign in right now. Please try again.');
+    } finally {
       setLoading(false);
-    } else {
-      router.push(redirectTo);
-      router.refresh();
+      hideLoader();
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail) {
+      setErrorMsg('Please enter your email address first.');
+      return;
+    }
+
+    setResending(true);
+    setResendMsg('');
+    setErrorMsg('');
+    showLoader('Sending confirmation email...', `Resending verification link to ${targetEmail}.`);
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/login?confirmed=true`,
+        },
+      });
+
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setResendMsg(`Confirmation email resent to ${targetEmail}. Please check your inbox.`);
+      }
+    } catch {
+      setErrorMsg('Failed to resend confirmation email. Please try again.');
+    } finally {
+      setResending(false);
+      hideLoader();
     }
   };
 
@@ -63,9 +126,67 @@ function LoginForm() {
           </p>
         </div>
 
+        {verifyEmail && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl text-xs space-y-2">
+            <div className="flex items-start gap-2.5">
+              <MailCheck className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-sm text-gray-900">
+                  Confirm your email address
+                </p>
+                <p className="text-gray-700 leading-relaxed">
+                  We sent a verification link to{' '}
+                  <span className="font-semibold text-gray-900">
+                    {emailParam || 'your email'}
+                  </span>
+                  . Please check your inbox (and spam folder) and confirm your email
+                  before logging in.
+                </p>
+              </div>
+            </div>
+            <div className="pl-7">
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={resending}
+                className="text-orange-600 hover:underline font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {resending ? 'Resending...' : "Didn't receive the email? Resend link"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(confirmed || registered) && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3.5 rounded-xl text-xs font-medium flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>
+              {confirmed
+                ? 'Your email has been confirmed! You can now log in.'
+                : 'Account created successfully! Please log in below.'}
+            </span>
+          </div>
+        )}
+
+        {resendMsg && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-3 rounded-lg text-xs font-medium text-center">
+            {resendMsg}
+          </div>
+        )}
+
         {errorMsg && (
-          <div className="bg-red-50 text-red-600 p-3 rounded-lg text-xs font-medium text-center">
-            {errorMsg}
+          <div className="bg-red-50 text-red-600 p-3 rounded-lg text-xs font-medium text-center space-y-2">
+            <p>{errorMsg}</p>
+            {needsConfirmationHint && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={resending}
+                className="text-orange-600 hover:underline font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {resending ? 'Resending...' : 'Resend confirmation email'}
+              </button>
+            )}
           </div>
         )}
 

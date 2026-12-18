@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ArrowRight, MailCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { useGlobalLoader } from '@/components/GlobalLoader';
 
 export default function RegisterPage() {
   const [accountType, setAccountType] = useState<'individual' | 'company'>('individual');
@@ -22,7 +24,31 @@ export default function RegisterPage() {
   });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
+  const [countdown, setCountdown] = useState(4);
   const router = useRouter();
+  const { showLoader, hideLoader } = useGlobalLoader();
+
+  useEffect(() => {
+    if (!registeredEmail) return;
+
+    const targetUrl = needsEmailConfirmation
+      ? `/login?verifyEmail=1&email=${encodeURIComponent(registeredEmail)}`
+      : `/login?registered=1&email=${encodeURIComponent(registeredEmail)}`;
+
+    if (countdown <= 0) {
+      router.push(targetUrl);
+      router.refresh();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [registeredEmail, needsEmailConfirmation, countdown, router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -37,55 +63,77 @@ export default function RegisterPage() {
 
     setLoading(true);
     setErrorMsg('');
+    showLoader(
+      'Creating your Weddo.LK account...',
+      'Setting up your profile and sending verification email.'
+    );
 
     const trimmedEmail = formData.email.trim();
     const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
 
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-  email: trimmedEmail,
-  password: formData.password,
-  options: {
-    data: {
-      full_name: fullName,
-      account_type: accountType,
-      phone_number: formData.phone.trim(),
-      city: formData.city.trim() || null,
-      district: formData.district.trim() || null,
-      business_name: accountType === 'company' ? formData.businessName.trim() : null,
-      business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
-    },
-  },
-});
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password: formData.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/login?confirmed=true`,
+          data: {
+            full_name: fullName,
+            account_type: accountType,
+            phone_number: formData.phone.trim(),
+            city: formData.city.trim() || null,
+            district: formData.district.trim() || null,
+            business_name: accountType === 'company' ? formData.businessName.trim() : null,
+            business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
+          },
+        },
+      });
 
-if (authError) {
-  setErrorMsg(authError.message);
-  setLoading(false);
-  return;
-}
+      if (authError) {
+        setErrorMsg(authError.message);
+        return;
+      }
 
-// Only upsert from client if an active session was immediately created (Confirm Email OFF)
-if (authData.user && authData.session) {
-  const { error: profileError } = await supabase.from('profiles').upsert({
-    id: authData.user.id,
-    email: trimmedEmail,
-    full_name: fullName,
-    account_type: accountType,
-    phone_number: formData.phone.trim(),
-    city: formData.city.trim() || null,
-    district: formData.district.trim() || null,
-    business_name: accountType === 'company' ? formData.businessName.trim() : null,
-    business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
-  });
+      if (
+        authData.user &&
+        Array.isArray(authData.user.identities) &&
+        authData.user.identities.length === 0
+      ) {
+        setErrorMsg('An account with this email already exists. Please log in instead.');
+        return;
+      }
 
-  if (profileError) {
-    setErrorMsg(profileError.message);
-    setLoading(false);
-    return;
-  }
-}
+      // Only upsert from client if an active session was immediately created (Confirm Email OFF)
+      if (authData.user && authData.session) {
+        const { error: profileError } = await supabase.from('profiles').upsert({
+          id: authData.user.id,
+          email: trimmedEmail,
+          full_name: fullName,
+          account_type: accountType,
+          phone_number: formData.phone.trim(),
+          city: formData.city.trim() || null,
+          district: formData.district.trim() || null,
+          business_name: accountType === 'company' ? formData.businessName.trim() : null,
+          business_reg_no: accountType === 'company' ? formData.businessRegNo.trim() : null,
+        });
 
-    router.push('/');
-    router.refresh();
+        if (profileError) {
+          setErrorMsg(profileError.message);
+          return;
+        }
+      }
+
+      setNeedsEmailConfirmation(!authData.session);
+      setCountdown(4);
+      setRegisteredEmail(trimmedEmail);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+      setErrorMsg(message);
+    } finally {
+      setLoading(false);
+      hideLoader();
+    }
   };
 
   return (
@@ -114,8 +162,52 @@ if (authData.user && authData.session) {
           </div>
         )}
 
-        {/* Register Form */}
-        <form className="space-y-4" onSubmit={handleRegister}>
+        {registeredEmail ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+              <MailCheck className="w-6 h-6" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold text-gray-900">
+                {needsEmailConfirmation
+                  ? 'Confirm Your Email Address'
+                  : 'Account Created Successfully!'}
+              </h3>
+              <p className="text-sm text-gray-700 leading-relaxed">
+                {needsEmailConfirmation ? (
+                  <>
+                    We&apos;ve sent a confirmation link to{' '}
+                    <span className="font-semibold text-gray-900">{registeredEmail}</span>.
+                    Please check your inbox (and spam folder) and click the link to
+                    verify your email before logging in.
+                  </>
+                ) : (
+                  <>
+                    Your account for{' '}
+                    <span className="font-semibold text-gray-900">{registeredEmail}</span>{' '}
+                    is ready. You can now log in.
+                  </>
+                )}
+              </p>
+            </div>
+            <p className="text-xs text-emerald-700 font-medium">
+              Redirecting to login page in {countdown}s...
+            </p>
+            <Link
+              href={
+                needsEmailConfirmation
+                  ? `/login?verifyEmail=1&email=${encodeURIComponent(registeredEmail)}`
+                  : `/login?registered=1&email=${encodeURIComponent(registeredEmail)}`
+              }
+              className="inline-flex items-center justify-center gap-2 w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg text-sm transition shadow-sm"
+            >
+              <span>Go to Login Page</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        ) : (
+          /* Register Form */
+          <form className="space-y-4" onSubmit={handleRegister}>
           {/* Account Type Toggle Switch */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-2">
@@ -320,14 +412,15 @@ if (authData.user && authData.session) {
             </span>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg text-sm transition duration-200 shadow-sm"
-          >
-            {loading ? 'Creating Account...' : 'Create Account'}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg text-sm transition duration-200 shadow-sm"
+            >
+              {loading ? 'Creating Account...' : 'Create Account'}
+            </button>
+          </form>
+        )}
 
         <div className="text-center text-xs text-gray-500 pt-2">
           Already have an account?{' '}

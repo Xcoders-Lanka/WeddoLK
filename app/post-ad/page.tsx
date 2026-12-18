@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Plus, X } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { useGlobalLoader } from '@/components/GlobalLoader';
 
 const SRI_LANKA_DISTRICTS = [
   'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
@@ -110,6 +111,7 @@ function formatKB(bytes: number) {
 
 export default function PostAdPage() {
   const router = useRouter();
+  const { showLoader, hideLoader } = useGlobalLoader();
 
   const [userId, setUserId] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -384,6 +386,10 @@ export default function PostAdPage() {
     }
 
     setSubmitting(true);
+    showLoader(
+      'Publishing your Weddo.LK ad...',
+      'Uploading photos, payment slip, and saving your listing.'
+    );
 
     try {
       const uploadedImageUrls: string[] = [];
@@ -440,6 +446,7 @@ export default function PostAdPage() {
       setErrorMsg(message);
     } finally {
       setSubmitting(false);
+      hideLoader();
     }
   };
 
